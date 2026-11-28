@@ -1,0 +1,40 @@
+# Multi-stage production build for CollabLearn Node.js Backend Server
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+# Copy root workspace and server manifests
+COPY package*.json ./
+COPY server/package*.json ./server/
+
+# Install dependencies
+RUN npm ci --workspace=server
+
+# Copy server source code and config
+COPY server/ ./server/
+
+# Build TypeScript to Javascript
+RUN npm run build:server
+
+# Production image
+FROM node:20-alpine AS runner
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV PORT=5000
+
+# Copy runtime files from builder
+COPY --from=builder /app/package*.json ./
+COPY --from=builder /app/server/package*.json ./server/
+COPY --from=builder /app/server/dist ./server/dist
+COPY --from=builder /app/server/node_modules ./server/node_modules
+
+# Create persistent uploads directory
+RUN mkdir -p /app/uploads && chown -R node:node /app
+
+USER node
+
+EXPOSE 5000
+
+CMD ["node", "server/dist/index.js"]

@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: collablearn_db
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: collablearn
+    volumes:
+      - mongodb_data:/data/db
+
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    container_name: collablearn_server
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      CLIENT_URL: http://localhost:5173
+      MONGODB_URI: mongodb://mongodb:27017/collablearn
+      JWT_ACCESS_SECRET: collablearn_dev_access_secret_super_secure_32chars_min!
+      JWT_REFRESH_SECRET: collablearn_dev_refresh_secret_super_secure_32chars_min!
+      STORAGE_DRIVER: local
+      AI_PROVIDER: gemini
+      EMAIL_PROVIDER: ethereal
+    volumes:
+      - server_uploads:/app/uploads
+    depends_on:
+      - mongodb
+
+  client:
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+    container_name: collablearn_client
+    restart: always
+    ports:
+      - "5173:80"
+    depends_on:
+      - server
+
+volumes:
+  mongodb_data:
+  server_uploads:
